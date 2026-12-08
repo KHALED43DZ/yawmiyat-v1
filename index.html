@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d2b53">
+<title>يوميات الأصحاب</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <b>🎒 يوميات الأصحاب</b>
+  <button id="openSettings" class="ghost">⚙️ الإعدادات</button>
+</header>
+<main>
+  <section class="card">
+    <label for="idea">الموقف المضحك</label>
+    <textarea id="idea" rows="3" placeholder="مثال: رابح ما راجعش وسمير يقول عندو أسئلة الاختبار"></textarea>
+    <div class="row">
+      <label>الخلفية<select id="bg">
+        <option value="class">القسم</option><option value="yard">فناء المدرسة</option>
+        <option value="street">الشارع</option><option value="home">البيت</option></select></label>
+      <label>المدة<select id="len"><option value="7">قصير (~25 ثانية)</option><option value="12">متوسط (~45 ثانية)</option><option value="18">أطول من دقيقة</option></select></label>
+    </div>
+    <label class="check"><input type="checkbox" id="review"> مراجعة السيناريو قبل توليد الصوت</label>
+  </section>
+
+  <section class="card">
+    <h2>الشخصيات والأصوات</h2>
+    <div id="chars"></div>
+  </section>
+
+  <button id="produce" class="primary">🎬 أنتج الفيديو</button>
+  <button id="demo" class="ghost wide">تجربة التحريك بدون مفتاح (صوت مؤقت)</button>
+
+  <section class="card" id="progress" hidden>
+    <ol id="steps">
+      <li data-s="0">كتابة السيناريو</li><li data-s="1">توليد الأصوات</li>
+      <li data-s="2">التحريك والتسجيل</li><li data-s="3">حفظ الفيديو</li>
+    </ol>
+    <p id="status" role="status"></p>
+    <button id="cancel" class="ghost wide">إيقاف</button>
+  </section>
+
+  <section class="card" id="editor" hidden>
+    <h2>راجع السيناريو</h2>
+    <div id="lines"></div>
+    <button id="continue" class="primary">تابع الإنتاج</button>
+  </section>
+
+  <canvas id="stage" width="1080" height="1920"></canvas>
+
+  <section class="card" id="result" hidden>
+    <video id="video" controls playsinline></video>
+    <button id="save" class="primary">💾 حفظ مرة أخرى</button>
+    <button id="share" class="ghost wide">📤 مشاركة</button>
+    <label>وصف النشر<textarea id="caption" rows="3"></textarea></label>
+  </section>
+</main>
+
+<dialog id="settings">
+  <div class="dhead"><b>الإعدادات</b><button id="closeSettings" class="ghost">إغلاق</button></div>
+  <label for="keysText">مفاتيح التحليل (مفتاح في كل سطر)</label>
+  <textarea id="keysText" rows="3" dir="ltr" spellcheck="false" autocomplete="off"></textarea>
+  <label class="file">📄 تحميل ملف txt<input type="file" accept=".txt,text/plain" data-for="keysText"></label>
+  <label for="keysTts">مفاتيح الصوت (مفتاح في كل سطر)</label>
+  <textarea id="keysTts" rows="3" dir="ltr" spellcheck="false" autocomplete="off"></textarea>
+  <label class="file">📄 تحميل ملف txt<input type="file" accept=".txt,text/plain" data-for="keysTts"></label>
+  <p class="note">المفاتيح تُحفظ في هذا الهاتف فقط. المفتاح التالي يُستعمل عندما يكون السابق خاطئاً أو ملغى، وليس لتجاوز حد الاستعمال.</p>
+  <button id="loadModels" class="primary">🔄 جلب النماذج المتاحة</button>
+  <label>نموذج التحليل (السيناريو)<select id="textModel"></select></label>
+  <label>نموذج الصوت<select id="ttsModel"></select></label>
+  <p id="setMsg" role="status"></p>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
