@@ -1,79 +1,379 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1d2b53">
-<title>يوميات الأصحاب</title>
-<link rel="manifest" href="manifest.webmanifest">
+<title>نقاطي v1.5.0 — نقل النقاط بالكاميرا</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css">
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--tx:#12201d;--mu:#5b6b67;--pr:#0f766e;--pr2:#0d5f59;--bd:#d8e0de;--er:#b42318;--ok:#157f3d}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1514;--card:#17211f;--tx:#e8f0ee;--mu:#9bb0aa;--bd:#2a3a37;--pr:#2bb3a6;--pr2:#3cc7ba}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.6 "Segoe UI",Tahoma,Arial,sans-serif;padding:0 0 calc(64px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;background:var(--pr);color:#fff;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;font-weight:700;font-size:18px}
+header #vb{background:rgba(255,255,255,.2);border-radius:12px;padding:1px 10px;font-size:13px;direction:ltr}
+header button{background:rgba(255,255,255,.2);padding:6px 12px;font-size:18px}
+header button.on{background:#fff}
+main{max-width:640px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+h3{margin:0 0 8px;font-size:16px}
+label{display:block;color:var(--mu);font-size:13px;margin:8px 0 4px}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg)}
+textarea{direction:ltr;font-family:monospace;font-size:13px;min-height:84px}
+button,.btn{background:var(--pr);color:#fff;border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;display:inline-block;text-align:center}
+button.s,.btn.s{background:transparent;color:var(--pr);border:1px solid var(--pr)}
+button.d{background:var(--er)}
+button:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.mu{color:var(--mu);font-size:13px}
+nav{position:fixed;bottom:0;inset-inline:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:var(--mu);border-radius:0;padding:10px 4px;font-size:13px}
+nav button.on{color:var(--pr);border-top:3px solid var(--pr)}
+.view{display:none}.view.on{display:block}
+.cam{position:relative;width:100%;margin:0 auto 10px;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:4/3}
+.cam video{width:100%;height:100%;object-fit:cover}
+.frame{position:absolute;touch-action:none;cursor:move;left:45%;top:28%;width:45%;height:12%;border:3px dashed #fff;border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.45)}
+#hd{position:absolute;right:-3px;bottom:-3px;width:28px;height:28px;background:#fff;border-radius:7px;opacity:.9;cursor:nwse-resize}
+.chip{display:inline-block;padding:6px 12px;margin:3px;border:1px solid var(--pr);border-radius:20px;color:var(--pr);cursor:pointer;font-size:14px}
+.chip.on{background:var(--pr);color:#fff}
+.bar{height:8px;background:var(--bd);border-radius:6px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--pr)}
+.st{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd)}
+.st span{flex:1}.st input{width:84px;text-align:center}.st.e input{border-color:var(--er)}
+.st.cur{background:rgba(15,118,110,.12)}
+img.pv{width:100%;border-radius:10px;border:1px solid var(--bd)}
+#toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;opacity:0;transition:.3s;pointer-events:none;z-index:9;max-width:90%}
+#toast.on{opacity:1}
+.cam{max-width:calc(var(--ch,55vh)*1.33)}
+@media(orientation:landscape){:root{--ch:68vh}#tip{display:none}}
+.big{font-size:28px;text-align:center;font-weight:700}
+</style>
 </head>
 <body>
-<header>
-  <b>🎒 يوميات الأصحاب</b>
-  <button id="openSettings" class="ghost">⚙️ الإعدادات</button>
-</header>
+<header><span>📋 نقاطي</span><span id="vb"></span><span style="flex:1"></span><button data-v="set" id="gear" aria-label="الإعدادات">⚙️</button></header>
 <main>
-  <section class="card">
-    <label for="idea">الموقف المضحك</label>
-    <textarea id="idea" rows="3" placeholder="مثال: رابح ما راجعش وسمير يقول عندو أسئلة الاختبار"></textarea>
+
+<section id="v-file" class="view on">
+  <div class="card">
+    <h3>1) ملف النقاط</h3>
+    <input type="file" id="f" accept=".xls,.xlsx,.csv" hidden>
+    <button onclick="f.click()" style="width:100%">📂 رفع ملف Excel (xls / xlsx)</button>
+    <p class="mu" id="fn">لم يُرفع ملف بعد.</p>
+    <label>الفوج (الورقة)</label><select id="sh"></select>
+    <label>العمود المراد ملؤه</label><select id="col"></select>
+  </div>
+  <div class="card" id="cfgc">
+    <h3>إعداد الجدول (تلقائي، عدّله إن لزم)</h3>
+    <div class="row"><div><label>رقم صف العناوين</label><input id="c-h" type="number" min="1"></div><div><label>رقم أول صف تلميذ</label><input id="c-s" type="number" min="1"></div></div>
+    <label>عمود الاسم (أو اللقب)</label><select id="c-n1"></select>
+    <label>عمود ثانٍ للاسم (اختياري)</label><select id="c-n2"></select>
+  </div>
+  <div class="card">
+    <h3>تصدير</h3>
+    <div class="row"><button onclick="exp('biff8','xls')">⬇️ حفظ .xls</button><button class="s" onclick="exp('xlsx','xlsx')">⬇️ حفظ .xlsx</button></div>
+    <p class="mu">يحتفظ الملف بكل الأوراق والأعمدة كما هي، وتبقى التعديلات محفوظة تلقائياً على جهازك.</p>
+    <button class="d" onclick="resetAll()" style="margin-top:6px">🗑️ مسح الملف والبيانات</button>
+  </div>
+</section>
+
+<section id="v-scan" class="view">
+  <div class="card">
+    <div class="mu" id="prog"></div><div class="bar"><i id="pb" style="width:0"></i></div>
+    <div class="cam" id="cam"><video id="vid" playsinline muted autoplay></video><div class="frame"><i id="hd"></i></div></div>
+    <div class="row" style="align-items:center"><b id="step" style="font-size:18px"></b><button class="s" id="redo" hidden onclick="setStep('n')" style="flex:0;white-space:nowrap;padding:6px 10px">↺ إعادة الاسم</button></div>
+    <p class="mu" id="tip" style="margin:2px 0 6px">صوّر <b>الاسم</b> أولاً ثم <b>النقطة</b>. حرّك الإطار بإصبعك، وغيّر حجمه من المربع الأبيض في زاويته. تبدأ قراءة الاسم فوراً أثناء تصويرك للنقطة. يعمل زر الصوت للالتقاط إن سمح به متصفحك (غير مضمون).</p>
     <div class="row">
-      <label>الخلفية<select id="bg">
-        <option value="class">القسم</option><option value="yard">فناء المدرسة</option>
-        <option value="street">الشارع</option><option value="home">البيت</option></select></label>
-      <label>المدة<select id="len"><option value="7">قصير (~25 ثانية)</option><option value="12">متوسط (~45 ثانية)</option><option value="18">أطول من دقيقة</option></select></label>
+      <button id="snap" onclick="snap()">📸 صوّر الاسم</button>
+      <label class="btn s" style="margin:0">🖼️ صورة<input type="file" id="pic" accept="image/*" hidden></label>
     </div>
-    <label class="check"><input type="checkbox" id="review"> مراجعة السيناريو قبل توليد الصوت</label>
-  </section>
+  </div>
+  <div class="card" id="ver" hidden></div>
+</section>
 
-  <section class="card">
-    <h2>الشخصيات والأصوات</h2>
-    <div id="chars"></div>
-  </section>
+<section id="v-list" class="view"><div class="card"><div class="mu" id="lh"></div><div id="ls"></div></div></section>
 
-  <button id="produce" class="primary">🎬 أنتج الفيديو</button>
-  <button id="demo" class="ghost wide">تجربة التحريك بدون مفتاح (صوت مؤقت)</button>
+<section id="v-set" class="view">
+  <div class="card">
+    <h3>مفاتيح Gemini</h3>
+    <label>مفتاح في كل سطر (يُجرَّب التالي تلقائياً عند نفاد الحصة أو الخطأ)</label>
+    <textarea id="keys" placeholder="AIza...&#10;AIza..." spellcheck="false"></textarea>
+    <label>النموذج</label>
+    <select id="model" dir="ltr"></select>
+    <button class="s" onclick="fetchModels()" style="width:100%;margin-top:6px">🔄 استدعاء النماذج المتاحة وحفظها</button>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" id="sn" style="width:auto;margin-top:5px"><span>تحسين الدقة: إرسال قائمة أسماء الفوج (الأسماء فقط) مع الصورة ليختار Gemini أقرب اسم. مفيد مع الخط الرديء، لكنه يرسل أسماء التلاميذ إلى Google.</span></label>
+    <button onclick="saveSet()" style="margin-top:10px;width:100%">حفظ الإعدادات</button>
+    <p class="mu">المفاتيح تُحفظ في متصفحك فقط ولا تُرسل إلا إلى Google. تُرسل صورة الترويسة المقصوصة فقط، دون بقية الورقة. احصل على مفتاح مجاني من Google AI Studio.</p>
+    <button class="s" onclick="testKeys()" style="width:100%">اختبار المفاتيح</button>
+  </div>
+</section>
 
-  <section class="card" id="progress" hidden>
-    <ol id="steps">
-      <li data-s="0">كتابة السيناريو</li><li data-s="1">توليد الأصوات</li>
-      <li data-s="2">التحريك والتسجيل</li><li data-s="3">حفظ الفيديو</li>
-    </ol>
-    <p id="status" role="status"></p>
-    <button id="cancel" class="ghost wide">إيقاف</button>
-  </section>
-
-  <section class="card" id="editor" hidden>
-    <h2>راجع السيناريو</h2>
-    <div id="lines"></div>
-    <button id="continue" class="primary">تابع الإنتاج</button>
-  </section>
-
-  <canvas id="stage" width="1080" height="1920"></canvas>
-
-  <section class="card" id="result" hidden>
-    <video id="video" controls playsinline></video>
-    <button id="save" class="primary">💾 حفظ مرة أخرى</button>
-    <button id="share" class="ghost wide">📤 مشاركة</button>
-    <label>وصف النشر<textarea id="caption" rows="3"></textarea></label>
-  </section>
 </main>
+<nav>
+  <button data-v="file" class="on">📂<br>الملف</button>
+  <button data-v="scan">📸<br>مسح</button>
+  <button data-v="list">📝<br>القائمة</button>
+</nav>
+<div id="toast"></div>
 
-<dialog id="settings">
-  <div class="dhead"><b>الإعدادات</b><button id="closeSettings" class="ghost">إغلاق</button></div>
-  <label for="keysText">مفاتيح التحليل (مفتاح في كل سطر)</label>
-  <textarea id="keysText" rows="3" dir="ltr" spellcheck="false" autocomplete="off"></textarea>
-  <label class="file">📄 تحميل ملف txt<input type="file" accept=".txt,text/plain" data-for="keysText"></label>
-  <label for="keysTts">مفاتيح الصوت (مفتاح في كل سطر)</label>
-  <textarea id="keysTts" rows="3" dir="ltr" spellcheck="false" autocomplete="off"></textarea>
-  <label class="file">📄 تحميل ملف txt<input type="file" accept=".txt,text/plain" data-for="keysTts"></label>
-  <p class="note">المفاتيح تُحفظ في هذا الهاتف فقط. المفتاح التالي يُستعمل عندما يكون السابق خاطئاً أو ملغى، وليس لتجاوز حد الاستعمال.</p>
-  <button id="loadModels" class="primary">🔄 جلب النماذج المتاحة</button>
-  <label>نموذج التحليل (السيناريو)<select id="textModel"></select></label>
-  <label>نموذج الصوت<select id="ttsModel"></select></label>
-  <p id="setMsg" role="status"></p>
-</dialog>
-<script src="app.js"></script>
+<script src="xlsx.full.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';document.head.appendChild(s)"></script>
+<script>
+const VER='1.5.0',$=s=>document.querySelector(s),LS='naqati_v1';
+let S={sheets:[],si:0,col:4,keys:[],model:'gemini-2.5-flash',fn:'',cur:null,hist:[]},kp=0,stream=null,V=null;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2600)}
+function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('تعذر الحفظ المحلي')}}
+try{Object.assign(S,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){}
+if(!/^[\w.-]+$/.test(S.model||''))S.model='gemini-2.5-flash';
+
+/* ---------- Sheet helpers ---------- */
+function isKnown(v,k){return String(v).trim().toLowerCase()===k}
+function cfgOf(sh){
+  if(!sh.cfg){const a=sh.aoa;let hr=a.findIndex((r,i)=>i<20&&r.some(v=>isKnown(v,'nom'))),c;
+    if(hr>=0){const t=a[hr];c={hdr:hr+1,start:hr+2,n1:t.findIndex(v=>isKnown(v,'nom')),n2:t.findIndex(v=>isKnown(v,'prenom')),hid:[hr-1,hr]}}
+    else{hr=a.findIndex((r,i)=>i<20&&r.filter(v=>String(v).trim()!=='').length>=3);if(hr<0)hr=0;
+      c={hdr:hr,start:hr+1,n1:Math.max(0,(a[hr]||[]).findIndex(v=>String(v).trim()!=='')),n2:-1,hid:[]}}
+    sh.cfg=c}
+  return sh.cfg;
+}
+function meta(sh){
+  const c=cfgOf(sh),a=sh.aoa,h=a[c.hdr]||[],w=Math.max(h.length,...a.slice(0,40).map(r=>r.length)),cols=[];
+  for(let i=0;i<w;i++){const l=String(h[i]??'').trim();if(l!==''&&i!==c.n1&&i!==c.n2)cols.push({i,label:l})}
+  const rows=[];for(let r=c.start;r<a.length;r++)if(a[r]&&String(a[r][c.n1]??'').trim()!=='')rows.push(r);
+  return{cols,rows,c};
+}
+function defCol(sh){
+  const m=meta(sh);
+  for(const k of m.cols){const v=m.rows.map(r=>sh.aoa[r][k.i]).filter(x=>String(x).trim()!=='');
+    if(v.length&&v.every(x=>typeof x==='number'&&x>=0&&x<=20))return k.i}
+  const g=m.cols.find(k=>k.i>3);return (g||m.cols[0]||{i:0}).i;
+}
+const cur=()=>S.sheets[S.si],nm=(a,r)=>{const c=cfgOf(cur());return(String(a[r][c.n1]??'')+' '+(c.n2>=0?String(a[r][c.n2]??''):'')).trim()};
+const filled=(a,r)=>a[r][S.col]!==''&&a[r][S.col]!=null;
+
+async function loadFile(file){
+  try{
+    const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+    S.sheets=wb.SheetNames.map(n=>{const ws=wb.Sheets[n];
+      return{name:n,aoa:XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true}),merges:ws['!merges']||[]}});
+    S.fn=file.name;S.si=0;S.hist=[];S.cur=null;
+    S.col=defCol(S.sheets[0]);
+    save();render();toast('تم تحميل '+S.sheets.length+' أوراق');
+  }catch(e){toast('تعذر قراءة الملف: '+e.message)}
+}
+$('#f').onchange=e=>e.target.files[0]&&loadFile(e.target.files[0]);
+
+/* ---------- Render ---------- */
+function render(){
+  $('#fn').textContent=S.fn?('📄 '+S.fn):'لم يُرفع ملف بعد.';
+  $('#sh').innerHTML=S.sheets.map((s,i)=>`<option value="${i}" ${i==S.si?'selected':''}>${esc(s.name)} (${meta(s).rows.length})</option>`).join('');
+  if(S.sheets.length){const m=meta(cur());
+    $('#col').innerHTML=m.cols.map(c=>`<option value="${c.i}" ${c.i==S.col?'selected':''}>${esc(c.label)}</option>`).join('');}
+  else $('#col').innerHTML='';
+  $('#cfgc').hidden=!S.sheets.length;
+  if(S.sheets.length){const c=cfgOf(cur()),a=cur().aoa,h=a[c.hdr]||[],w=Math.max(h.length,...a.slice(0,40).map(r=>r.length));
+    const op=(sel,none)=>(none?`<option value="-1" ${sel<0?'selected':''}>— بدون —</option>`:'')+Array.from({length:w},(_,i)=>`<option value="${i}" ${i==sel?'selected':''}>${esc(String(h[i]||'').trim()||'عمود '+(i+1))}</option>`).join('');
+    $('#c-h').value=c.hdr+1;$('#c-s').value=c.start+1;$('#c-n1').innerHTML=op(c.n1,0);$('#c-n2').innerHTML=op(c.n2,1)}
+  renderProg();renderList();
+}
+$('#sh').onchange=e=>{S.si=+e.target.value;if(!meta(cur()).cols.some(c=>c.i==S.col))S.col=defCol(cur());S.cur=null;save();render()};
+$('#col').onchange=e=>{S.col=+e.target.value;save();render()};
+function cfgChange(){const c=cfgOf(cur());c.hdr=Math.max(0,(+$('#c-h').value||1)-1);c.start=Math.max(0,(+$('#c-s').value||1)-1);c.n1=+$('#c-n1').value;c.n2=+$('#c-n2').value;
+  if(!meta(cur()).cols.some(k=>k.i==S.col))S.col=defCol(cur());S.cur=null;save();render()}
+['#c-h','#c-s','#c-n1','#c-n2'].forEach(s=>$(s).onchange=cfgChange);
+function renderProg(){
+  if(!S.sheets.length){$('#prog').textContent='ارفع ملفاً أولاً من تبويب «الملف».';$('#pb').style.width=0;return}
+  const m=meta(cur()),a=cur().aoa,n=m.rows.filter(r=>filled(a,r)).length;
+  $('#prog').textContent=`${cur().name} — ${n}/${m.rows.length} تلميذ`;
+  $('#pb').style.width=(m.rows.length?n/m.rows.length*100:0)+'%';
+}
+function renderList(){
+  if(!S.sheets.length){$('#ls').innerHTML='';$('#lh').textContent='';return}
+  const m=meta(cur()),a=cur().aoa,lab=(m.cols.find(c=>c.i==S.col)||{}).label;
+  $('#lh').textContent=`${cur().name} — ${lab}. يمكنك تعديل أي نقطة يدوياً.`;
+  $('#ls').innerHTML=m.rows.map(r=>`<div class="st ${filled(a,r)?'':'e'} ${S.cur===r?'cur':''}"><span>${esc(nm(a,r))}</span><input type="text" inputmode="decimal" value="${esc(a[r][S.col])}" data-r="${r}"></div>`).join('');
+  document.querySelectorAll('#ls input').forEach(i=>i.onchange=()=>{const r=+i.dataset.r,v=parseScore(i.value);
+    if(i.value.trim()!==''&&v==null){toast('نقطة غير صالحة');i.value=a[r][S.col];return}
+    setCell(r,v==null?'':v);renderProg();i.parentNode.classList.toggle('e',v==null)});
+}
+function setCell(r,v){const a=cur().aoa;S.hist.push({si:S.si,r,c:S.col,old:a[r][S.col]});if(S.hist.length>200)S.hist.shift();a[r][S.col]=v;save()}
+
+/* ---------- Names & scores ---------- */
+function norm(s){return String(s||'').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[^\u0621-\u064A\s]/g,' ').replace(/\s+/g,' ').trim()}
+function lev(a,b){const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);let p=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+const sim=(a,b)=>1-lev(a,b)/Math.max(a.length,b.length,1);
+function rank(name){
+  const q=norm(name),a=cur().aoa,m=meta(cur()),c=m.c;
+  return m.rows.map(r=>{const l=norm(a[r][c.n1]),p=c.n2>=0?norm(a[r][c.n2]):'';
+    const s=p?Math.max(sim(q,l+' '+p),sim(q,p+' '+l),(sim(q,l)+sim(q,p))/2*.9):sim(q,l);return{r,s}}).sort((x,y)=>y.s-x.s);
+}
+function parseScore(v){if(v==null)return null;const s=String(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,،]/g,'.').match(/\d+(\.\d+)?/);
+  if(!s)return null;const n=parseFloat(s[0]);return isNaN(n)||n<0||n>20?null:Math.round(n*100)/100}
+
+/* ---------- Gemini ---------- */
+const PN='الصورة تحتوي على اسم تلميذ مكتوب بخط اليد (اللقب والاسم) بعد عبارة «الاسم واللقب». اقرأه كما هو بالعربية.';
+const PS='الصورة تحتوي على نقطة تلميذ مكتوبة بخط اليد من 20 (قد تكون عشرية مثل 12.5 أو 12,5) بجانب كلمة «النقطة» و«/ 20» المطبوعة. اقرأ النقطة المكتوبة بخط اليد فقط. أجب بـ JSON فقط: {"score":12.5} أو {"score":null} إن لم تتضح.';
+function toJSON(t){t=t.replace(/```json|```/g,'').trim();try{return JSON.parse(t)}catch(e){const m=t.match(/\{[\s\S]*\}/);if(m)return JSON.parse(m[0]);throw new Error('رد غير مفهوم: '+t.slice(0,80))}}
+async function gem(b64,p){
+  if(!S.keys.length)throw new Error('أضف مفتاح Gemini في الإعدادات');
+  if(!okModel(S.model))throw new Error('اسم النموذج غير صالح — اختره من القائمة في الإعدادات');
+  const think=/2\.5-flash(?!-lite)/.test(S.model)?{thinkingBudget:0}:/gemini-3/.test(S.model)?{thinkingLevel:'minimal'}:null;
+  const call=(k,t)=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(S.model)}:generateContent`,{method:'POST',
+    headers:{'Content-Type':'application/json','x-goog-api-key':k},
+    body:JSON.stringify({contents:[{parts:[{text:p},{inline_data:{mime_type:'image/jpeg',data:b64}}]}],generationConfig:{temperature:0,responseMimeType:'application/json',...(t?{thinkingConfig:t}:{})}})});
+  let err;
+  for(let n=0;n<S.keys.length;n++){const idx=(kp+n)%S.keys.length;
+    try{
+      let r=await call(S.keys[idx],think);if(r.status===400&&think)r=await call(S.keys[idx],null);
+      const j=await r.json().catch(()=>({}));
+      if(r.ok){kp=(idx+1)%S.keys.length;
+        const t=(j.candidates?.[0]?.content?.parts||[]).filter(x=>!x.thought).map(x=>x.text||'').join('');
+        if(!t)throw new Error('رد فارغ من النموذج ('+(j.candidates?.[0]?.finishReason||j.promptFeedback?.blockReason||'؟')+')');
+        return toJSON(t)}
+      err=new Error('مفتاح '+(idx+1)+' — '+r.status+': '+(j.error?.message||'').slice(0,140)+(r.status==404?' (تحقق من اسم النموذج)':''));
+    }catch(e){err=e}
+  }
+  throw err;
+}
+const okModel=x=>/^[\w.-]+$/.test(x||'');
+function fillModels(){const l=[...new Set([...(S.models||[]),S.model])];
+  $('#model').innerHTML=l.map(x=>`<option value="${esc(x)}" ${x==S.model?'selected':''}>${esc(x)}</option>`).join('')+'<option value="__m">✏️ إدخال اسم يدوياً…</option>'}
+$('#model').onchange=e=>{
+  if(e.target.value==='__m'){const v=(prompt('اسم النموذج (مثال: gemini-2.5-flash)')||'').trim().replace(/^models\//,'');
+    if(okModel(v)){S.model=v;S.models=[...new Set([...(S.models||[]),v])]}else if(v)toast('اسم غير صالح: بدون مسافات أو فواصل')}
+  else S.model=e.target.value;
+  save();fillModels()};
+async function fetchModels(){
+  const k=$('#keys').value.split(/\s+/).filter(Boolean)[0]||S.keys[0];
+  if(!k)return toast('أضف مفتاحاً أولاً');
+  try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':k}});
+    const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);
+    const l=(j.models||[]).filter(m=>/gemini/i.test(m.name)&&(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/','')).sort();
+    if(!l.length)throw new Error('لا نماذج متاحة');
+    S.models=l;if(!l.includes(S.model))S.model=l.find(x=>/flash/.test(x)&&!/lite|image|tts|live|thinking/.test(x))||l[0];
+    save();fillModels();toast('تم حفظ '+l.length+' نموذج في القائمة');
+  }catch(e){toast('تعذر الجلب: '+e.message)}
+}
+async function testKeys(){
+  if(!S.keys.length)return toast('لا توجد مفاتيح');
+  const out=[];for(let i=0;i<S.keys.length;i++){
+    try{const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(S.model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.keys[i]},body:JSON.stringify({contents:[{parts:[{text:'ok'}]}]})});
+      out.push((i+1)+':'+(r.ok?'✅':'❌'+r.status))}catch(e){out.push((i+1)+':❌')}}
+  toast(out.join('  '));
+}
+function saveSet(){S.keys=$('#keys').value.split(/\s+/).map(s=>s.trim()).filter(Boolean);S.sn=$('#sn').checked;kp=0;save();toast('تم الحفظ ('+S.keys.length+' مفتاح)')}
+
+/* ---------- Camera ---------- */
+let step='n',shots={};
+const FR={n:{x:.45,y:.28,w:.45,h:.12},s:{x:.08,y:.28,w:.25,h:.12}};
+const getF=()=>(S.fr&&S.fr[step])||FR[step];
+function applyF(){const f=getF(),e=document.querySelector('.frame');e.style.left=f.x*100+'%';e.style.top=f.y*100+'%';e.style.width=f.w*100+'%';e.style.height=f.h*100+'%'}
+function setStep(s){step=s;$('#snap').textContent=s==='n'?'📸 صوّر الاسم':'📸 صوّر النقطة';$('#step').textContent=s==='n'?'① الاسم':'② النقطة';$('#redo').hidden=s==='n';applyF()}
+function initFrame(){
+  const e=$('.frame'),c=$('#cam');let m=null;
+  e.addEventListener('pointerdown',ev=>{ev.preventDefault();e.setPointerCapture(ev.pointerId);m={r:ev.target.id==='hd',x:ev.clientX,y:ev.clientY,f:{...getF()},b:c.getBoundingClientRect()}});
+  e.addEventListener('pointermove',ev=>{if(!m)return;const dx=(ev.clientX-m.x)/m.b.width,dy=(ev.clientY-m.y)/m.b.height,f={...m.f};
+    if(!m.r){f.x=Math.min(1-f.w,Math.max(0,f.x+dx));f.y=Math.min(1-f.h,Math.max(0,f.y+dy))}
+    else{f.w=Math.min(1-f.x,Math.max(.1,f.w+dx));f.h=Math.min(1-f.y,Math.max(.05,f.h+dy))}
+    S.fr=S.fr||{};S.fr[step]=f;applyF()});
+  const up=()=>{if(m){m=null;save()}};e.addEventListener('pointerup',up);e.addEventListener('pointercancel',up);
+}
+async function camOn(){
+  if(stream||!navigator.mediaDevices)return;
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920}},audio:false});
+    const v=$('#vid');v.srcObject=stream;await v.play();
+    const ar=v.videoWidth/v.videoHeight||4/3,c=$('#cam');c.style.aspectRatio=ar;c.style.maxWidth=`calc(var(--ch,55vh) * ${ar})`;
+  }catch(e){toast('تعذر فتح الكاميرا — استخدم زر «صورة»')}
+}
+function camOff(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+function crop(img,f,maxW){
+  const iw=img.videoWidth||img.naturalWidth,ih=img.videoHeight||img.naturalHeight,sw=iw*f.w,sh=ih*f.h,k=Math.min(1,maxW/sw),c=document.createElement('canvas');
+  c.width=Math.max(1,sw*k);c.height=Math.max(1,sh*k);c.getContext('2d').drawImage(img,iw*f.x,ih*f.y,sw,sh,0,0,c.width,c.height);return c}
+function snap(){const v=$('#vid');if(!v.videoWidth)return toast('الكاميرا غير جاهزة');take(crop(v,getF(),step==='n'?900:600))}
+$('#pic').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();
+  im.onload=()=>{const c=crop(im,{x:0,y:0,w:1,h:1},1400);URL.revokeObjectURL(im.src);take(c)};im.src=URL.createObjectURL(f);e.target.value=''};
+document.addEventListener('keydown',e=>{
+  if(!$('#v-scan').classList.contains('on')||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  if(['AudioVolumeUp','AudioVolumeDown','VolumeUp','VolumeDown','Enter'].includes(e.key)||e.code==='Space'){e.preventDefault();if(stream)snap()}});
+
+/* ---------- Capture flow: name then score, requests run in parallel ---------- */
+function ask(k,b){
+  let p=k==='s'?PS:PN+' أجب بـ JSON فقط: {"name":"..."}.';
+  if(k==='n'&&S.sn){const m=meta(cur()),nl=m.rows.map((r,i)=>(i+1)+'. '+nm(cur().aoa,r));
+    p=PN+' أجب بـ JSON فقط: {"name":"...","match":رقم_السطر_أو_null}.\nقائمة تلاميذ الفوج:\n'+nl.join('\n')+'\nضع في match رقم أقرب اسم في القائمة لما كُتب (حتى لو كان الخط رديئاً)، أو null إن لم يوجد.'}
+  return gem(b,p).then(r=>({r}),e=>({e}));
+}
+function take(c){
+  if(!S.sheets.length)return toast('ارفع ملف النقاط أولاً');
+  if(step==='n'&&!$('#ver').hidden)return toast('أكّد النتيجة الحالية أو تجاهلها أولاً');
+  const url=c.toDataURL('image/jpeg',.82),b=url.split(',')[1];
+  if(step==='n'){shots={n:url,pn:ask('n',b)};setStep('s');toast('الآن صوّر النقطة')}
+  else{shots.s=url;shots.ps=ask('s',b);const sh=shots;setStep('n');finish(sh)}
+}
+async function finish(sh){
+  const ver=$('#ver');ver.hidden=false;V=null;
+  ver.innerHTML=`<div class="row"><img class="pv" src="${sh.n}"><img class="pv" src="${sh.s}"></div><p class="mu">⏳ جارٍ القراءة…</p>`;
+  const [n,s]=await Promise.all([sh.pn,sh.ps]),m=meta(cur()),msgs=[];
+  let res={},score=null;
+  if(n.e)msgs.push('الاسم: '+n.e.message);else res=n.r||{};
+  if(s.e)msgs.push('النقطة: '+s.e.message);else score=parseScore((s.r||{}).score);
+  const rk=rank(res.name||'');let top=rk.slice(0,4).map(x=>x.r),best=rk[0]&&rk[0].s>=.45?rk[0].r:null;
+  const mi=parseInt(res.match);if(S.sn&&mi>=1&&mi<=m.rows.length){best=m.rows[mi-1];top=[best,...top.filter(x=>x!==best)].slice(0,4)}
+  V={urls:[sh.n,sh.s],r:best,top,score,read:res.name||'',msg:msgs.length?'⚠️ '+msgs.join(' | ')+' — أكمل يدوياً.':''};
+  drawVer();
+}
+
+/* ---------- Verify ---------- */
+function drawVer(){
+  const a=cur().aoa,m=meta(cur()),ver=$('#ver'),old=V.r!=null?a[V.r][S.col]:'';
+  const warn=V.r!=null&&old!==''&&old!=null?`<p style="color:var(--er);margin:6px 0">⚠️ للتلميذ نقطة مسجلة: <b>${esc(old)}</b> وسيتم استبدالها.</p>`:'';
+  ver.innerHTML=`<div class="row">${V.urls.map(u=>`<img class="pv" src="${u}">`).join('')}</div>
+   ${V.msg?`<p class="mu">${esc(V.msg)}</p>`:`<p class="mu">المقروء: ${esc(V.read)||'—'}</p>`}
+   <div>${V.top.map(r=>`<span class="chip ${r===V.r?'on':''}" data-r="${r}">${esc(nm(a,r))}</span>`).join('')}</div>
+   <label>التلميذ</label><select id="vs"><option value="">— اختر —</option>${m.rows.map(r=>`<option value="${r}" ${r===V.r?'selected':''}>${esc(nm(a,r))}</option>`).join('')}</select>
+   <label>النقطة /20</label><input id="vsc" class="big" inputmode="decimal" value="${V.score??''}">
+   ${warn}
+   <div class="row" style="margin-top:10px"><button onclick="okNext()">✅ تأكيد والتالي</button><button class="s" onclick="skipV()">تجاهل</button><button class="s" onclick="undo()">↩️ تراجع</button></div>`;
+  ver.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{V.score=parseScore($('#vsc').value);V.r=+c.dataset.r;drawVer()});
+  $('#vs').onchange=e=>{V.score=parseScore($('#vsc').value);V.r=e.target.value===''?null:+e.target.value;drawVer()};
+}
+function okNext(){
+  const v=parseScore($('#vsc').value);
+  if(V.r==null)return toast('اختر التلميذ');
+  if(v==null)return toast('أدخل نقطة صحيحة بين 0 و 20');
+  setCell(V.r,v);S.cur=V.r;V=null;$('#ver').hidden=true;renderProg();renderList();toast('✔️ تم الحفظ');
+}
+function skipV(){V=null;$('#ver').hidden=true;setStep('n')}
+function undo(){
+  const h=S.hist.pop();if(!h)return toast('لا شيء للتراجع');
+  S.sheets[h.si].aoa[h.r][h.c]=h.old;save();renderProg();renderList();toast('تم التراجع');
+}
+
+/* ---------- Export / reset ---------- */
+function exp(type,ext){
+  if(!S.sheets.length)return toast('لا يوجد ملف');
+  const wb=XLSX.utils.book_new();
+  S.sheets.forEach(sh=>{const ws=XLSX.utils.aoa_to_sheet(sh.aoa.map(r=>r.map(v=>v===''?null:v)));
+    ws['!merges']=sh.merges||[];ws['!rows']=[];(cfgOf(sh).hid||[]).forEach(i=>{if(i>=0)ws['!rows'][i]={hidden:true}});
+    XLSX.utils.book_append_sheet(wb,ws,sh.name)});
+  wb.Workbook={Views:[{RTL:true}]};
+  const base=(S.fn||'notes').replace(/\.[^.]+$/,'');
+  XLSX.writeFile(wb,base+'_محدّث.'+ext,{bookType:type});
+}
+function resetAll(){if(!confirm('سيتم مسح الملف وكل النقاط المحفوظة هنا (تبقى المفاتيح). متابعة؟'))return;
+  S.sheets=[];S.fn='';S.hist=[];S.cur=null;save();render()}
+
+/* ---------- Nav & init ---------- */
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===b.dataset.v));
+  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+b.dataset.v));
+  b.dataset.v==='scan'?camOn():camOff();
+});
+$('#vb').textContent='v'+VER;$('#keys').value=S.keys.join('\n');fillModels();$('#sn').checked=!!S.sn;initFrame();setStep('n');render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
 </body>
 </html>
