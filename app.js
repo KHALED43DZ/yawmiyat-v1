@@ -25,7 +25,7 @@ for(const c of CHARS){
   d.querySelector('select').onchange=e=>{c.voice=e.target.value;saveChars()};
   d.querySelector('button').onclick=async e=>{
     const b=e.target;b.disabled=true;b.textContent='⏳';
-    try{const ac=audio();const buf=await tts(`السلام عليكم، أنا ${c.name}. واش راكم صحابي؟`,c.voice,'');const s=ac.createBufferSource();s.buffer=buf;s.connect(ac.destination);s.start()}
+    try{if(abort.signal.aborted)abort=new AbortController();const ac=audio();const buf=await tts(`السلام عليكم، أنا ${c.name}. واش راكم صحابي؟`,c.voice,'');const s=ac.createBufferSource();s.buffer=buf;s.connect(ac.destination);s.start()}
     catch(err){alert(err.message)}
     b.disabled=false;b.textContent='▶️ معاينة';
   };
@@ -83,6 +83,42 @@ async function call(kind,path,body){
   }
   throw new Error('لم يُقبل أي مفتاح: '+last);
 }
+/* مفاتيح الصوت: تعمل كلها بالتوازي */
+const pool=new Map();
+const keyState=k=>pool.get(k)||pool.set(k,{busy:0,until:0,used:0,dead:false}).get(k);
+function voiceKeys(){const own=parseKeys($('keysTts').value);return own.length?own:parseKeys($('keysText').value)}
+async function callTts(path,body){
+  const keys=voiceKeys();
+  if(!keys.length)throw new Error('أضف مفتاح API من الإعدادات ⚙️');
+  let last='',limits=0,fails=0;
+  for(;;){
+    if(abort.signal.aborted)throw new Error('تم الإيقاف');
+    const live=keys.filter(k=>!keyState(k).dead),now=Date.now();
+    if(!live.length)throw new Error('لم يُقبل أي مفتاح: '+last);
+    const key=live.filter(k=>keyState(k).until<=now).sort((x,y)=>keyState(x).busy-keyState(y).busy||keyState(x).used-keyState(y).used)[0];
+    const quota='بلغت كل مفاتيح الصوت حد الاستعمال. استكمل المشروع لاحقاً (الأصوات المولدة محفوظة).';
+    if(!key){
+      const wait=Math.min(...live.map(k=>keyState(k).until))-now;
+      if(wait>90000)throw new Error(quota);
+      $('status').textContent=`كل المفاتيح في استراحة، نواصل بعد ${Math.ceil(wait/1000)} ثانية…`;
+      await sleep(wait+200);continue;
+    }
+    const st=keyState(key);st.busy++;st.used=now;
+    let r,j;
+    try{r=await fetch(API+path,{method:'POST',signal:abort.signal,headers:{'x-goog-api-key':key,'Content-Type':'application/json'},body:JSON.stringify(body)});j=await r.json().catch(()=>({}))}
+    finally{st.busy--}
+    if(r.ok)return j;
+    last=j.error?.message||('خطأ '+r.status);
+    if(r.status===401||r.status===403||/api.?key/i.test(last))st.dead=true;
+    else if(r.status===429){
+      const info=JSON.stringify(j),delay=parseInt(info.match(/"retryDelay":"(\d+)/)?.[1]||'30',10);
+      st.until=Date.now()+(/PerDay/i.test(info)?3600:delay+1)*1000;
+      if(++limits>keys.length*3)throw new Error(quota);
+    }
+    else if(r.status>=500&&++fails<=3)await sleep(3000);
+    else throw new Error(last);
+  }
+}
 $('loadModels').onclick=async()=>{
   $('setMsg').textContent='جارٍ الجلب…';abort=new AbortController();
   try{
@@ -94,8 +130,9 @@ $('loadModels').onclick=async()=>{
 };
 
 /* ---------- ذاكرة الأصوات ---------- */
-const db=new Promise(res=>{try{const o=indexedDB.open('yw',1);o.onupgradeneeded=()=>o.result.createObjectStore('a');o.onsuccess=()=>res(o.result);o.onerror=()=>res(null)}catch{res(null)}});
-async function cache(key,val){const d=await db;if(!d)return;return new Promise(res=>{try{const s=d.transaction('a',val?'readwrite':'readonly').objectStore('a');const q=val?s.put(val,key):s.get(key);q.onsuccess=()=>res(q.result);q.onerror=()=>res()}catch{res()}})}
+const db=new Promise(res=>{try{const o=indexedDB.open('yw',2);o.onupgradeneeded=()=>{const n=o.result.objectStoreNames;if(!n.contains('a'))o.result.createObjectStore('a');if(!n.contains('p'))o.result.createObjectStore('p',{keyPath:'id'})};o.onsuccess=()=>res(o.result);o.onerror=()=>res(null)}catch{res(null)}});
+async function idb(name,mode,fn){const d=await db;if(!d)return;return new Promise(res=>{try{const t=d.transaction(name,mode),q=fn(t.objectStore(name));t.oncomplete=()=>res(mode==='readonly'?q.result:true);t.onerror=t.onabort=()=>res()}catch{res()}})}
+const cache=(key,val)=>idb('a',val?'readwrite':'readonly',s=>val?s.put(val,key):s.get(key));
 
 let ctx;function audio(){ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume();return ctx}
 function wav(pcm,rate){const h=new DataView(new ArrayBuffer(44)),w=(o,s)=>[...s].forEach((c,i)=>h.setUint8(o+i,c.charCodeAt(0)));
@@ -107,7 +144,7 @@ async function tts(text,voice,style){
   if(!data){
     const old=/2\.5|3\.1/.test(model);
     const part={text};if(!old&&style)part.speech_metadata={style};
-    const j=await call('keysTts',`/models/${model}:generateContent`,{contents:[{role:'user',parts:[part]}],
+    const j=await callTts(`/models/${model}:generateContent`,{contents:[{role:'user',parts:[part]}],
       generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:old?{prebuiltVoiceConfig:{voiceName:voice}}:{voice}}}});
     const d=j.candidates?.[0]?.content?.parts?.find(p=>p.inlineData)?.inlineData;
     if(!d)throw new Error('لم يرجع النموذج صوتاً. جرّب نموذج صوت آخر.');
@@ -142,7 +179,7 @@ style وصف قصير بالإنجليزية لنبرة الجملة. title عن
 function editScript(script,cast){
   $('lines').innerHTML='';
   for(const l of script.lines){const d=document.createElement('div');d.className='line';d.innerHTML=`<b>${cast.find(c=>c.id===l.speaker).name}</b><textarea rows="2"></textarea>`;
-    const t=d.querySelector('textarea');t.value=l.text;t.oninput=()=>l.text=t.value;$('lines').append(d)}
+    const t=d.querySelector('textarea');t.value=l.text;t.oninput=()=>{l.text=t.value;projPut()};$('lines').append(d)}
   $('editor').hidden=false;
   return new Promise((res,rej)=>{$('continue').onclick=()=>{audio();$('editor').hidden=true;res()};abort.signal.addEventListener('abort',()=>rej(new Error('تم الإيقاف')),{once:true})});
 }
@@ -255,38 +292,55 @@ const DEMO={title:'رابح والاختبار 😂',caption:'شكون فيكم 
  {speaker:'samir',text:'فيها... أسئلة!',emotion:'sly',action:'shrug'},
  {speaker:'amine',text:'علمياً، راكم رحتو فيها',emotion:'neutral',action:'facepalm'}]};
 
-async function produce(isDemo){
+async function produce(isDemo,resume){
   audio();abort=new AbortController();
   let cast=isDemo?CHARS.slice(0,3):CHARS.filter(c=>c.on);
+  if(resume)cast=CHARS.filter(c=>cast.includes(c)||proj.script.lines.some(l=>l.speaker===c.id));
   if(cast.length<2)return alert('اختر شخصيتين على الأقل.');
-  $('produce').disabled=$('demo').disabled=true;$('progress').hidden=false;$('cancel').hidden=false;$('result').hidden=true;$('editor').hidden=true;
+  const lockUi=v=>['produce','demo','resume','ideas','openProjects','saveProj','newProj'].forEach(id=>$(id).disabled=v);
+  lockUi(true);$('progress').hidden=false;$('cancel').hidden=false;$('result').hidden=true;$('editor').hidden=true;
   let lock;
   try{
     const bg=$('bg').value;
     step(0);$('status').textContent='جارٍ كتابة السيناريو…';
-    const script=isDemo?structuredClone(DEMO):await writeScript(cast);
-    if(!isDemo&&$('review').checked){$('status').textContent='عدّل الجمل ثم اضغط تابع.';await editScript(script,cast)}
-    step(1);const tl=[];let at=.6;
-    const lines=script.lines.filter(l=>l.text.trim());
-    for(const [i,line] of lines.entries()){
-      $('status').textContent=`الصوت ${i+1} من ${lines.length}`;
-      const c=cast.find(x=>x.id===line.speaker);
-      const buf=isDemo?demoVoice(line.text,{amine:240,samir:320,rabah:150}[c.id]):await tts(line.text,c.voice,line.style||'');
-      if(abort.signal.aborted)throw new Error('تم الإيقاف');
-      tl.push({line,buf,env:envelope(buf),start:at,end:at+buf.duration});at+=buf.duration+.25;
+    if(!isDemo){
+      if(!resume&&proj?.script)proj=null; // لا نكتب فوق مشروع سابق
+      if(!resume){formToProj();await projPut()}
     }
+    const script=isDemo?structuredClone(DEMO):resume?proj.script:await writeScript(cast);
+    if(!isDemo){proj.script=script;formToProj();await projPut();refreshResume()}
+    if(!isDemo&&$('review').checked){$('status').textContent='عدّل الجمل ثم اضغط تابع.';await editScript(script,cast)}
+    step(1);
+    const lines=script.lines.filter(l=>l.text.trim());
+    pool.forEach(v=>v.dead=false);
+    const workers=isDemo?1:Math.max(1,Math.min(voiceKeys().length,8,lines.length)),bufs=[];
+    let next=0,done=0,failed;
+    const show=()=>$('status').textContent=`الأصوات: ${done} من ${lines.length}`+(workers>1?` (${workers} طلبات في وقت واحد)`:'');
+    show();
+    await Promise.all(Array.from({length:workers},async()=>{
+      while(!failed&&next<lines.length){
+        const i=next++,line=lines[i],c=cast.find(x=>x.id===line.speaker);
+        try{bufs[i]=isDemo?demoVoice(line.text,{amine:240,samir:320,rabah:150}[c.id]):await tts(line.text,c.voice,line.style||'');done++;show()}
+        catch(e){failed=failed||e}
+      }
+    }));
+    if(abort.signal.aborted)throw new Error('تم الإيقاف');
+    if(failed)throw failed;
+    let at=.6;const tl=lines.map((line,i)=>{const buf=bufs[i],start=at;at+=buf.duration+.25;return {line,buf,env:envelope(buf),start,end:start+buf.duration}});
     step(2);cv.classList.add('show');cv.scrollIntoView({block:'center'});
     try{lock=await navigator.wakeLock?.request('screen')}catch{}
     await audio().resume();
     const blob=await record(tl,cast,script,bg,at+1);
-    step(3);file=new File([blob],`yawmiyat-${Date.now()}.${blob.type.includes('mp4')?'mp4':'webm'}`,{type:blob.type});
-    URL.revokeObjectURL($('video').src);$('video').src=URL.createObjectURL(blob);$('caption').value=script.caption||'';
-    cv.classList.remove('show');$('result').hidden=false;download();step(4);
+    step(3);cv.classList.remove('show');
+    if(!isDemo){proj.video=blob;await projPut();refreshResume()}
+    showVideo(blob);if(isDemo)$('caption').value=script.caption;
+    download();step(4);
     $('status').textContent='✅ تم. تجد الفيديو في مجلد التنزيلات.';$('result').scrollIntoView();
   }catch(e){cv.classList.remove('show');$('editor').hidden=true;$('status').textContent='⚠️ '+(e.name==='AbortError'?'تم الإيقاف':e.message)}
-  lock?.release();$('produce').disabled=$('demo').disabled=false;$('cancel').hidden=true;
+  lock?.release();lockUi(false);$('cancel').hidden=true;
 }
 $('produce').onclick=()=>produce(false);
 $('demo').onclick=()=>produce(true);
+$('resume').onclick=()=>produce(false,true);
 $('cancel').onclick=()=>abort.abort();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

@@ -21,3 +21,5 @@ video{width:100%;max-height:70vh;border-radius:12px;background:#000}
 dialog{width:min(520px,94vw);max-height:92vh;border:0;border-radius:18px;padding:16px;color:var(--ink)}
 .dhead{display:flex;justify-content:space-between;align-items:center}.note{font-size:.8rem;opacity:.75}
 .line{margin-bottom:8px}.line b{font-size:.85rem}
+.proj{display:flex;gap:6px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.proj div{flex:1;min-width:0}.proj small{display:block;opacity:.7}
+header{gap:8px}header button{padding:7px 10px;font-size:.85rem}
